@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 *.db
 evals/results.json
+'n.data/'n.venv/'n.env
