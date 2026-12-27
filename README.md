@@ -8,7 +8,8 @@ Food-ordering agent: Commerce API, MCP server (`/mcp`) and web dashboard in one 
     pip install -r requirements-dev.txt
     copy .env.example .env          # add GROQ_API_KEY and/or GEMINI_API_KEY
     uvicorn app.main:app --port 8000
-Dashboard: http://127.0.0.1:8000  ·  API docs: /docs  ·  Tests: `pytest`
+Dashboard: https://aiforfood.onrender.com/
+Dashboard: http://127.0.0.1:8000 ·  API docs: /docs  ·  Tests: `pytest`
 `PORT` in the environment must match the port uvicorn listens on.
 
 ## Test token for MCP
@@ -20,6 +21,8 @@ In MCP Inspector (`npx @modelcontextprotocol/inspector`) choose Streamable HTTP,
 Build: `pip install -r requirements.txt`
 Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
 Set the API keys as environment variables.
+Link : https://aiforfood.onrender.com/
+
 
 ## Eval results
 Start the server, then `python evals/run_evals.py 30`. Paste the printed table here.
