@@ -1,6 +1,7 @@
 import pytest
 
 from app import auth, services as s
+from app.agent.loop import fallback_search_args
 
 
 def make(diet="veg", allergens=(), city="Delhi"):
@@ -45,3 +46,21 @@ def test_high_value_and_isolation():
     assert s.place(uid, cid, True)["order_id"]
     with pytest.raises(s.Rejected):
         s.track(other, 1)
+
+
+def test_fallback_search_parses_different_queries():
+    uid = make(allergens=["peanut"])
+
+    dessert_args, clarify = fallback_search_args(uid, "Dessert under ₹150")
+    assert dessert_args["cuisine"] == "Desserts"
+    assert dessert_args["max_price"] == 150
+    assert dessert_args["exclude_allergens"] == ["peanut"]
+    assert not clarify
+
+    spicy_args, clarify = fallback_search_args(uid, "Kuch chatpata under Rs 300")
+    assert spicy_args["min_spice"] == 4
+    assert spicy_args["max_price"] == 300
+    assert not clarify
+
+    _, clarify = fallback_search_args(uid, "Something nice")
+    assert clarify

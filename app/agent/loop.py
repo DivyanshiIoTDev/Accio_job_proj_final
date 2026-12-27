@@ -23,6 +23,45 @@ sessions: dict[int, dict] = {}
 log = logging.getLogger(__name__)
 
 
+def fallback_search_args(uid: int, message: str) -> tuple[dict, bool]:
+    profile = services.user(uid)
+    args = {
+        "exclude_allergens": json.loads(profile["allergens"]),
+        "veg_only": profile["diet"] in ("veg", "jain"),
+        "min_spice": 4 if re.search(r"\b(spicy|hot|teekha|chatpata|chatapata)\b", message, re.I) else 0,
+    }
+    budget_match = re.search(
+        r"(?:under|below|less than)\s*(?:rs\.?|₹|rupees?)?\s*(\d+)",
+        message,
+        re.I,
+    )
+    if budget_match:
+        args["max_price"] = int(budget_match.group(1))
+
+    lower = message.lower()
+    if re.search(r"\bdessert|sweet|ice[- ]?cream|cake|pastry|gulab jamun|kheer\b", lower):
+        args["cuisine"] = "Desserts"
+    elif re.search(r"\bpizza|italian|pasta\b", lower):
+        args["cuisine"] = "Italian"
+    elif re.search(r"\bchinese|noodle|manchurian|momo\b", lower):
+        args["cuisine"] = "Chinese"
+
+    dish_terms = (
+        "paneer", "dosa", "biryani", "burger", "pasta", "pizza", "curry",
+        "paratha", "pav", "puri", "vada", "thali", "noodles", "momos",
+        "sandwich", "soup", "salad", "chaat", "cake", "pastry",
+        "ice cream", "gulab jamun", "kheer",
+    )
+    if match := next((term for term in dish_terms if term in lower), None):
+        args["query"] = match
+
+    needs_clarification = bool(re.search(
+        r"\b(something nice|anything|recommend|whatever|kuch bhi|suggest)\b",
+        lower,
+    ))
+    return args, needs_clarification
+
+
 async def complete(messages, tools):
     """Both providers speak the OpenAI chat format. Falls back if the first one fails."""
     providers = {
@@ -74,17 +113,18 @@ async def chat(uid: int, token: str, message: str):
         else:
             s["pending"], s["second"] = None, False
             tools = [{"type": "function", "function": {"name": t.name, "description": t.description,
-                      "parameters": t.inputSchema}} for t in await mcp.list_tools() if t.name != "place_order"]
+                      "parameters": getattr(t, "input_schema", getattr(t, "inputSchema", {}))}}
+                     for t in await mcp.list_tools() if t.name != "place_order"]
             if not (settings.groq_api_key or "").strip() and not (settings.gemini_api_key or "").strip():
-                profile = services.user(uid)
-                args = {
-                    "exclude_allergens": json.loads(profile["allergens"]),
-                    "veg_only": profile["diet"] in ("veg", "jain"),
-                    "min_spice": 4 if re.search(r"\b(spicy|hot|teekha|tikka)\b", message, re.I) else 0,
-                }
-                budget_match = re.search(r"(?:under|below|less than)\s*(?:rs\.?|rupees?)?\s*(\d+)", message, re.I)
-                if budget_match:
-                    args["max_price"] = int(budget_match.group(1))
+                args, needs_clarification = fallback_search_args(uid, message)
+                if needs_clarification:
+                    reply = "What cuisine or dish would you like, and is there a budget or allergy I should account for?"
+                    s["history"] += [{"role": "user", "content": message},
+                                     {"role": "assistant", "content": reply}]
+                    yield {"type": "reply", "text": reply}
+                    yield {"type": "done", "tokens": 0, "tool_calls": 0,
+                           "seconds": round(time.time() - start, 2)}
+                    return
                 r = await mcp.call_tool("search_restaurants", args, raise_on_error=False)
                 calls += 1
                 text = r.content[0].text if r.content else "[]"
