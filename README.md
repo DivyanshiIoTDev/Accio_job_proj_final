@@ -26,8 +26,9 @@ Link : https://aiforfood.onrender.com/
 
 ## Eval results
 Start the server, then `python evals/run_evals.py 30`. Paste the printed table here.
-
-_Not run yet._
+| Intents | Task success | Violations | Avg tool calls | Avg latency (s) | Est. cost (USD) |
+|---|---|---|---|---|---|
+| 30 | 57% | 0 | 1.5 | 14.9 | 0.0219 |
 
 ## Limitations
 - SQLite: users and orders are lost if the host restarts without a persistent disk.
